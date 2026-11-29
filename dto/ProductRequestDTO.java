@@ -7,7 +7,7 @@ import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 
-public class ProductDTO {
+public class ProductRequestDTO {
 
     @NotBlank(message="Product Name is Required")
     private String name;
@@ -23,6 +23,17 @@ public class ProductDTO {
     private Integer stockQuantity;
 
     private String imageUrl;
+
+    @NotNull(message="category_id is required")
+    private Integer categoryId;
+
+    public Integer getCategoryId() {
+        return categoryId;
+    }
+
+    public void setCategoryId(Integer categoryId) {
+        this.categoryId = categoryId;
+    }
 
     //Getters
 

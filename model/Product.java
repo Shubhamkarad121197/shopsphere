@@ -1,5 +1,6 @@
 package com.shopsphere.shopsphere.model;
 
+import com.shopsphere.shopsphere.categories.Category;
 import jakarta.persistence.*;
 
 
@@ -25,7 +26,18 @@ public class Product {
     private Integer stockQuantity;
     private String imageUrl;
 
+    @ManyToOne(fetch= FetchType.LAZY)
+    @JoinColumn(name="category_id")
 
+    private Category category;
+
+    public Category getCategory() {
+        return category;
+    }
+
+    public void setCategory(Category category) {
+        this.category = category;
+    }
     //Default Constructor
     public Product(){
 

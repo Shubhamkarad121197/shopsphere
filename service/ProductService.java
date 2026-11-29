@@ -1,17 +1,23 @@
 package com.shopsphere.shopsphere.service;
 
-import com.shopsphere.shopsphere.dto.ProductDTO;
+import com.shopsphere.shopsphere.dto.ProductRequestDTO;
+import com.shopsphere.shopsphere.dto.ProductResponseDTO;
 import com.shopsphere.shopsphere.model.Product;
 
 import java.util.List;
 
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
+
 public interface ProductService {
-    List<Product> getAllProducts();
-    Product createProduct(ProductDTO productDto);
+    List<ProductResponseDTO> getAllProducts();
+    ProductResponseDTO createProduct(ProductRequestDTO productRequestDto);
 
-    Product getProductById( Integer id);
+    ProductResponseDTO getProductById(Integer id);
 
-    Product updateProduct(Integer id,ProductDTO productDTO);
+    ProductResponseDTO updateProduct(Integer id, ProductRequestDTO productRequestDTO);
 
     void deleteProduct(Integer id);
+
+    Page<ProductResponseDTO> getAllProducts(Pageable pageable);
 }
