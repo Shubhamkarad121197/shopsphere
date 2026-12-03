@@ -4,6 +4,7 @@ import com.shopsphere.shopsphere.dto.ProductRequestDTO;
 import com.shopsphere.shopsphere.dto.ProductResponseDTO;
 import com.shopsphere.shopsphere.model.Product;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 import org.springframework.data.domain.Page;
@@ -20,4 +21,6 @@ public interface ProductService {
     void deleteProduct(Integer id);
 
     Page<ProductResponseDTO> getAllProducts(Pageable pageable);
+
+    Page<ProductResponseDTO>searchProducts(String keyword, Integer categoryId, BigDecimal minPrice, BigDecimal maxPrice,Boolean inStock,Pageable pageable);
 }

@@ -7,11 +7,14 @@ import com.shopsphere.shopsphere.exception.ResourceNotFoundException;
 import com.shopsphere.shopsphere.model.Product;
 import com.shopsphere.shopsphere.repository.ProductRepository;
 import com.shopsphere.shopsphere.service.ProductService;
+import com.shopsphere.shopsphere.specification.ProductSpecification;
+import org.springframework.data.jpa.domain.Specification;
 import org.springframework.stereotype.Service;
 import com.shopsphere.shopsphere.categories.CategoryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
 
+import java.math.BigDecimal;
 import java.util.List;
 
 @Service
@@ -124,4 +127,67 @@ public class ProductServiceImpl implements ProductService {
         return productPage.map(this::mapToResponseDTO);
     }
 
+
+
+    @Override
+    public Page<ProductResponseDTO> searchProducts(
+            String keyword,
+            Integer categoryId,
+            BigDecimal minPrice,
+            BigDecimal maxPrice,
+            Boolean inStock,
+            Pageable pageable) {
+
+        if (minPrice != null && minPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Minimum price cannot be negative");
+        }
+
+        if (maxPrice != null && maxPrice.compareTo(BigDecimal.ZERO) < 0) {
+            throw new IllegalArgumentException("Maximum price cannot be negative");
+        }
+
+        if (minPrice != null && maxPrice != null
+                && minPrice.compareTo(maxPrice) > 0) {
+            throw new IllegalArgumentException(
+                    "Minimum price cannot be greater than maximum price"
+            );
+        }
+
+
+        Specification<Product> specification =
+                Specification.unrestricted();
+
+        if (keyword != null && !keyword.isBlank()) {
+            specification = specification.and(
+                    ProductSpecification.hasName(keyword)
+            );
+        }
+
+        if (categoryId != null) {
+            specification = specification.and(
+                    ProductSpecification.hasCategory(categoryId)
+            );
+        }
+        if(minPrice!=null){
+            specification=specification.and(
+                    ProductSpecification.hasMinPrice(minPrice)
+            );
+        }
+        if(maxPrice!=null){
+            specification=specification.and(
+                    ProductSpecification.hasMaxPrice(maxPrice)
+            );
+        }
+
+        if (inStock != null) {
+            specification = specification.and(
+                    ProductSpecification.hasStockAvailability(inStock)
+            );
+        }
+
+        Page<Product> productPage =
+                productRepository.findAll(specification, pageable);
+
+        return productPage.map(this::mapToResponseDTO);
+    }
 }
