@@ -13,7 +13,7 @@ import org.springframework.stereotype.Service;
 import com.shopsphere.shopsphere.categories.CategoryRepository;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
-
+import com.shopsphere.shopsphere.review.ProductReviewRepository;
 import java.math.BigDecimal;
 import java.util.List;
 
@@ -21,10 +21,12 @@ import java.util.List;
 public class ProductServiceImpl implements ProductService {
     private final ProductRepository productRepository;
     private final CategoryRepository categoryRepository;
+    private final ProductReviewRepository productReviewRepository;
 
-   public ProductServiceImpl(ProductRepository productRepository,CategoryRepository categoryRepository){
+   public ProductServiceImpl(ProductRepository productRepository,CategoryRepository categoryRepository,ProductReviewRepository productReviewRepository){
         this.productRepository=productRepository;
         this.categoryRepository=categoryRepository;
+        this.productReviewRepository=productReviewRepository;
     }
 
     @Override
@@ -116,7 +118,13 @@ public class ProductServiceImpl implements ProductService {
             dto.setCategoryId(product.getCategory().getId());
             dto.setCategoryName(product.getCategory().getName());
         }
+        dto.setAverageRating(
+                productReviewRepository.findAverageRatingByProductId(product.getId())
+        );
 
+        dto.setTotalReviews(
+                productReviewRepository.countByProductId(product.getId())
+        );
         return dto;
     }
 
@@ -190,4 +198,8 @@ public class ProductServiceImpl implements ProductService {
 
         return productPage.map(this::mapToResponseDTO);
     }
+
+
+
+
 }
