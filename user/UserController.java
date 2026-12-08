@@ -1,5 +1,7 @@
 package com.shopsphere.shopsphere.user;
 
+import com.shopsphere.shopsphere.dto.AuthResponseDTO;
+import com.shopsphere.shopsphere.dto.LoginRequestDTO;
 import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
@@ -23,5 +25,14 @@ public class UserController {
 
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(response);
+    }
+
+    @PostMapping("/login")
+    public ResponseEntity<AuthResponseDTO> loginUser(
+            @Valid @RequestBody LoginRequestDTO requestDTO
+            ){
+        AuthResponseDTO response=userService.loginUser(requestDTO);
+        return ResponseEntity.ok(response);
+
     }
 }
