@@ -1,14 +1,14 @@
-package com.shopsphere.shopsphere.dto;
 
+package com.shopsphere.shopsphere.dto;
 
 import jakarta.validation.constraints.NotNull;
 
 public class OrderRequestDTO {
-    @NotNull(message="Address Id not Found")
+
+    @NotNull(message = "Address ID is required")
     private Integer addressId;
 
-
-
+    private String couponCode;
 
     public Integer getAddressId() {
         return addressId;
@@ -18,5 +18,11 @@ public class OrderRequestDTO {
         this.addressId = addressId;
     }
 
+    public String getCouponCode() {
+        return couponCode;
+    }
 
+    public void setCouponCode(String couponCode) {
+        this.couponCode = couponCode;
+    }
 }

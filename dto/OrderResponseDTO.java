@@ -1,9 +1,7 @@
+
 package com.shopsphere.shopsphere.dto;
 
-
 import com.shopsphere.shopsphere.order.OrderStatus;
-import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
 
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
@@ -13,15 +11,17 @@ public class OrderResponseDTO {
 
     private Integer orderId;
 
+    private BigDecimal subtotalAmount;
+
+    private BigDecimal discountAmount;
 
     private BigDecimal totalAmount;
 
+    private String couponCode;
 
     private OrderStatus orderStatus;
 
-
     private LocalDateTime orderDate;
-
 
     private String shippingAddress;
 
@@ -35,6 +35,22 @@ public class OrderResponseDTO {
         this.orderId = orderId;
     }
 
+    public BigDecimal getSubtotalAmount() {
+        return subtotalAmount;
+    }
+
+    public void setSubtotalAmount(BigDecimal subtotalAmount) {
+        this.subtotalAmount = subtotalAmount;
+    }
+
+    public BigDecimal getDiscountAmount() {
+        return discountAmount;
+    }
+
+    public void setDiscountAmount(BigDecimal discountAmount) {
+        this.discountAmount = discountAmount;
+    }
+
     public BigDecimal getTotalAmount() {
         return totalAmount;
     }
@@ -43,12 +59,12 @@ public class OrderResponseDTO {
         this.totalAmount = totalAmount;
     }
 
-    public LocalDateTime getOrderDate() {
-        return orderDate;
+    public String getCouponCode() {
+        return couponCode;
     }
 
-    public void setOrderDate(LocalDateTime orderDate) {
-        this.orderDate = orderDate;
+    public void setCouponCode(String couponCode) {
+        this.couponCode = couponCode;
     }
 
     public OrderStatus getOrderStatus() {
@@ -57,6 +73,14 @@ public class OrderResponseDTO {
 
     public void setOrderStatus(OrderStatus orderStatus) {
         this.orderStatus = orderStatus;
+    }
+
+    public LocalDateTime getOrderDate() {
+        return orderDate;
+    }
+
+    public void setOrderDate(LocalDateTime orderDate) {
+        this.orderDate = orderDate;
     }
 
     public String getShippingAddress() {

@@ -1,3 +1,4 @@
+
 package com.shopsphere.shopsphere.order;
 
 import com.shopsphere.shopsphere.address.Address;
@@ -6,6 +7,9 @@ import com.shopsphere.shopsphere.cart.Cart;
 import com.shopsphere.shopsphere.cart.CartItem;
 import com.shopsphere.shopsphere.cart.CartItemRepository;
 import com.shopsphere.shopsphere.cart.CartRepository;
+import com.shopsphere.shopsphere.coupon.CouponService;
+import com.shopsphere.shopsphere.dto.ApplyCouponRequestDTO;
+import com.shopsphere.shopsphere.dto.ApplyCouponResponseDTO;
 import com.shopsphere.shopsphere.dto.OrderItemResponseDTO;
 import com.shopsphere.shopsphere.dto.OrderRequestDTO;
 import com.shopsphere.shopsphere.dto.OrderResponseDTO;
@@ -20,10 +24,9 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDateTime;
 import java.util.List;
-import java.util.Optional;
 
 @Service
-public class OrderServiceImpl implements OrderService{
+public class OrderServiceImpl implements OrderService {
 
     private final OrderRepository orderRepository;
     private final OrderItemRepository orderItemRepository;
@@ -32,67 +35,104 @@ public class OrderServiceImpl implements OrderService{
     private final ProductRepository productRepository;
     private final AddressRepository addressRepository;
     private final UserRepository userRepository;
+    private final CouponService couponService;
 
-    public OrderServiceImpl(OrderRepository orderRepository,OrderItemRepository orderItemRepository,CartRepository cartRepository,CartItemRepository cartItemRepository,ProductRepository productRepository,AddressRepository addressRepository,UserRepository userRepository){
-        this.orderRepository=orderRepository;
-        this.orderItemRepository=orderItemRepository;
-        this.cartItemRepository=cartItemRepository;
-        this.cartRepository=cartRepository;
-        this.productRepository=productRepository;
-        this.addressRepository=addressRepository;
-        this.userRepository=userRepository;
+    public OrderServiceImpl(
+            OrderRepository orderRepository,
+            OrderItemRepository orderItemRepository,
+            CartRepository cartRepository,
+            CartItemRepository cartItemRepository,
+            ProductRepository productRepository,
+            AddressRepository addressRepository,
+            UserRepository userRepository,
+            CouponService couponService) {
 
+        this.orderRepository = orderRepository;
+        this.orderItemRepository = orderItemRepository;
+        this.cartRepository = cartRepository;
+        this.cartItemRepository = cartItemRepository;
+        this.productRepository = productRepository;
+        this.addressRepository = addressRepository;
+        this.userRepository = userRepository;
+        this.couponService = couponService;
     }
 
     @Override
     @Transactional
-    public OrderResponseDTO placeOrder(OrderRequestDTO orderRequestDTO, Integer userId) {
-        User user=userRepository.findById(userId).orElseThrow(()->new ResourceNotFoundException("User not found"));
+    public OrderResponseDTO placeOrder(
+            OrderRequestDTO orderRequestDTO,
+            Integer userId) {
 
-        Address address=addressRepository.findByIdAndUserId(orderRequestDTO.getAddressId(),userId).orElseThrow(()->new ResourceNotFoundException("Address not found"));
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("User not found"));
 
-        Cart cart=cartRepository.findByUser_Id(userId).orElseThrow(()->new ResourceNotFoundException("Cart Not Found"));
+        Address address = addressRepository
+                .findByIdAndUserId(orderRequestDTO.getAddressId(), userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Address not found"));
 
-        List<CartItem> cartItems=cartItemRepository.findByCartId(cart.getId());
+        Cart cart = cartRepository.findByUser_Id(userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Cart not found"));
 
-        if(cartItems.isEmpty()){
-            throw new IllegalArgumentException("Cannot place order with an empty cart");
+        List<CartItem> cartItems =
+                cartItemRepository.findByCartId(cart.getId());
+
+        if (cartItems.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "Cannot place order with an empty cart");
         }
 
-        Order order=new Order();
-        order.setUser(user);
+        Order order = new Order();
 
+        order.setUser(user);
         order.setShippingAddress(String.join(",",
                 address.getAddressLine(),
                 address.getCity(),
                 address.getState(),
                 address.getCountry(),
-                address.getPincode()
-                ));
+                address.getPincode()));
 
         order.setOrderStatus(OrderStatus.PENDING);
-        order.setOrderDate(LocalDateTime.now());
-        order.setCreatedAt(LocalDateTime.now());
-        order.setUpdatedAt(LocalDateTime.now());
-        order.setTotalAmount(BigDecimal.ZERO);
 
-        BigDecimal totalAmount=BigDecimal.ZERO;
+        LocalDateTime now = LocalDateTime.now();
 
-        for(CartItem cartItem:cartItems){
-            Product product=productRepository.findById(cartItem.getProduct().getId()).orElseThrow(()->new ResourceNotFoundException("Product Not Found"));
-            Integer quantity=cartItem.getQuantity();
-            if(quantity==null||quantity<=0){
-                throw new IllegalArgumentException("Invalid Product quantity");
+        order.setOrderDate(now);
+        order.setCreatedAt(now);
+        order.setUpdatedAt(now);
+
+        BigDecimal subtotalAmount = BigDecimal.ZERO;
+
+        // Calculate cart subtotal and prepare order items
+        for (CartItem cartItem : cartItems) {
+
+            Product product = productRepository
+                    .findById(cartItem.getProduct().getId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found"));
+
+            Integer quantity = cartItem.getQuantity();
+
+            if (quantity == null || quantity <= 0) {
+                throw new IllegalArgumentException(
+                        "Invalid product quantity");
             }
-            if(product.getStockQuantity()<quantity){
-                throw new IllegalArgumentException("Insufficient Stock for product:"+product.getName());
+
+            if (product.getStockQuantity() < quantity) {
+                throw new IllegalArgumentException(
+                        "Insufficient stock for product: "
+                                + product.getName());
             }
 
-            BigDecimal price=product.getPrice();
+            BigDecimal price = product.getPrice();
 
-            BigDecimal subTotal=price.multiply(BigDecimal.valueOf(quantity));
+            BigDecimal subTotal = price.multiply(
+                    BigDecimal.valueOf(quantity));
 
-            OrderItem orderItem=new OrderItem();
+            OrderItem orderItem = new OrderItem();
+
             orderItem.setOrder(order);
             orderItem.setProduct(product);
             orderItem.setQuantity(quantity);
@@ -101,174 +141,158 @@ public class OrderServiceImpl implements OrderService{
 
             order.getOrderItems().add(orderItem);
 
-            totalAmount=totalAmount.add(subTotal);
+            subtotalAmount = subtotalAmount.add(subTotal);
+        }
 
+        // Calculate coupon discount
+        BigDecimal discountAmount = BigDecimal.ZERO;
+        String couponCode = orderRequestDTO.getCouponCode();
 
+        if (couponCode != null && !couponCode.isBlank()) {
+
+            ApplyCouponRequestDTO couponRequest =
+                    new ApplyCouponRequestDTO();
+
+            couponRequest.setCouponCode(couponCode);
+            couponRequest.setOrderAmount(subtotalAmount);
+
+            ApplyCouponResponseDTO couponResponse =
+                    couponService.applyCoupon(couponRequest);
+
+            discountAmount = couponResponse.getDiscountAmount();
+
+            // Redeem coupon within the order transaction
+            couponService.redeemCoupon(couponCode);
+
+            order.setCouponCode(couponCode);
+        }
+
+        BigDecimal finalAmount =
+                subtotalAmount.subtract(discountAmount);
+
+        order.setSubtotalAmount(subtotalAmount);
+        order.setDiscountAmount(discountAmount);
+        order.setTotalAmount(finalAmount);
+
+        // Deduct product stock
+        for (CartItem cartItem : cartItems) {
+
+            Product product = productRepository
+                    .findById(cartItem.getProduct().getId())
+                    .orElseThrow(() ->
+                            new ResourceNotFoundException(
+                                    "Product not found"));
 
             product.setStockQuantity(
-                    product.getStockQuantity() - quantity
-            );
+                    product.getStockQuantity()
+                            - cartItem.getQuantity());
+
             productRepository.save(product);
         }
-        order.setTotalAmount(totalAmount);
-        Order savedOrder=orderRepository.save(order);
 
-        cartItemRepository.deleteAll();
-        OrderResponseDTO response=new OrderResponseDTO();
-        response.setOrderId(savedOrder.getId());
-        response.setTotalAmount(savedOrder.getTotalAmount());
-        response.setOrderStatus(savedOrder.getOrderStatus());
-        response.setOrderDate(savedOrder.getOrderDate());
-        response.setShippingAddress(savedOrder.getShippingAddress());
+        // Save order and its items
+        Order savedOrder = orderRepository.save(order);
 
-        List<OrderItemResponseDTO> responseItems=savedOrder.getOrderItems()
-                .stream()
-                .map(item->{
-                    OrderItemResponseDTO itemDTO=new OrderItemResponseDTO();
-                    itemDTO.setProductId(item.getProduct().getId());
-                    itemDTO.setProductName(item.getProduct().getName());
-                    itemDTO.setQuantity(item.getQuantity());
-                    itemDTO.setPrice(item.getPrice());
-                    itemDTO.setSubTotal(item.getSubTotal());
+        // Delete only this customer's cart items
+        cartItemRepository.deleteAll(cartItems);
 
-                    return itemDTO;
-
-                }).toList();
-        response.setOrderItemsList(responseItems);
-
-        return response;
+        return mapToOrderResponseDTO(savedOrder);
     }
 
     @Override
     public List<OrderResponseDTO> getAllOrders(Integer userId) {
 
-       List<Order> orders=orderRepository.findByUser_Id(userId);
-        return orders.stream().map(order->{
-            OrderResponseDTO response=new OrderResponseDTO();
-            response.setOrderId(order.getId());
-            response.setTotalAmount(order.getTotalAmount());
-            response.setOrderStatus(order.getOrderStatus());
-            response.setOrderDate(order.getOrderDate());
-            response.setShippingAddress(order.getShippingAddress());
+        List<Order> orders = orderRepository.findByUser_Id(userId);
 
-          List<OrderItemResponseDTO> orderItems=order.getOrderItems().stream().map(item->{
-              OrderItemResponseDTO itemResponse = new OrderItemResponseDTO();
-
-              itemResponse.setProductId(item.getProduct().getId());
-              itemResponse.setProductName(item.getProduct().getName());
-              itemResponse.setQuantity(item.getQuantity());
-              itemResponse.setPrice(item.getPrice());
-              itemResponse.setSubTotal(item.getSubTotal());
-
-              return itemResponse;
-
-          }).toList();
-            response.setOrderItemsList(orderItems);
-            return response;
-        }).toList();
+        return orders.stream()
+                .map(this::mapToOrderResponseDTO)
+                .toList();
     }
 
     @Override
-    public OrderResponseDTO getOrderById(Integer orderId, Integer userId) {
+    public OrderResponseDTO getOrderById(
+            Integer orderId,
+            Integer userId) {
 
-        Order order=orderRepository.findByIdAndUser_Id(orderId,userId).orElseThrow(()->new ResourceNotFoundException("Order Not Found"));
+        Order order = orderRepository
+                .findByIdAndUser_Id(orderId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Order not found"));
 
-
-
-        OrderResponseDTO response=new OrderResponseDTO();
-
-
-        response.setOrderId(order.getId());
-        response.setShippingAddress(order.getShippingAddress());
-        response.setOrderDate(order.getOrderDate());
-        response.setOrderStatus(order.getOrderStatus());
-        response.setTotalAmount(order.getTotalAmount());
-
-        List<OrderItemResponseDTO> orderItem=order.getOrderItems()
-                .stream()
-                .map(item->{
-                        OrderItemResponseDTO itemResponse=new OrderItemResponseDTO();
-
-                        itemResponse.setProductId(item.getId());
-                        itemResponse.setProductName(item.getProduct().getName());
-                        itemResponse.setQuantity(item.getQuantity());
-                        itemResponse.setSubTotal(item.getSubTotal());
-
-                        return itemResponse;
-
-                        }
-                        ).toList();
-
-            response.setOrderItemsList(orderItem);
-
-        return response;
+        return mapToOrderResponseDTO(order);
     }
 
     @Override
     @Transactional
-    public OrderResponseDTO cancelOrder(Integer orderId, Integer userId) {
+    public OrderResponseDTO cancelOrder(
+            Integer orderId,
+            Integer userId) {
 
-        // 1. Find order and verify ownership
-        Order order = orderRepository.findByIdAndUser_Id(orderId, userId)
-                .orElseThrow(() -> new ResourceNotFoundException("Order Not Found"));
+        Order order = orderRepository
+                .findByIdAndUser_Id(orderId, userId)
+                .orElseThrow(() ->
+                        new ResourceNotFoundException("Order not found"));
 
-        // 2. Validate order status
         if (order.getOrderStatus() != OrderStatus.PENDING &&
                 order.getOrderStatus() != OrderStatus.CONFIRMED) {
 
-            throw new RuntimeException("Order cannot be cancelled");
+            throw new IllegalStateException(
+                    "Order cannot be cancelled");
         }
 
-        // 3. Restore product stock
+        // Restore product stock
         for (OrderItem item : order.getOrderItems()) {
 
             Product product = item.getProduct();
 
-            Integer currentStock = product.getStockQuantity();
-            Integer purchasedQuantity = item.getQuantity();
-
-            Integer restoredStock = currentStock + purchasedQuantity;
-
-            product.setStockQuantity(restoredStock);
+            product.setStockQuantity(
+                    product.getStockQuantity()
+                            + item.getQuantity());
 
             productRepository.save(product);
         }
 
-        // 4. Update order status
         order.setOrderStatus(OrderStatus.CANCELLED);
+        order.setUpdatedAt(LocalDateTime.now());
 
-        // 5. Save updated order
         Order savedOrder = orderRepository.save(order);
 
-        // 6. Create response DTO
+        return mapToOrderResponseDTO(savedOrder);
+    }
+
+    private OrderResponseDTO mapToOrderResponseDTO(Order order) {
+
         OrderResponseDTO response = new OrderResponseDTO();
 
-        response.setOrderId(savedOrder.getId());
-        response.setOrderStatus(savedOrder.getOrderStatus());
-        response.setTotalAmount(savedOrder.getTotalAmount());
-        response.setOrderDate(savedOrder.getOrderDate());
-        response.setShippingAddress(savedOrder.getShippingAddress());
+        response.setOrderId(order.getId());
+        response.setTotalAmount(order.getTotalAmount());
+        response.setOrderStatus(order.getOrderStatus());
+        response.setOrderDate(order.getOrderDate());
+        response.setShippingAddress(order.getShippingAddress());
 
-        // 7. Convert order items into DTOs
-        List<OrderItemResponseDTO> itemResponse = savedOrder.getOrderItems()
-                .stream()
-                .map(item -> {
+        List<OrderItemResponseDTO> responseItems =
+                order.getOrderItems().stream()
+                        .map(item -> {
 
-                    OrderItemResponseDTO itemDTO = new OrderItemResponseDTO();
+                            OrderItemResponseDTO itemDTO =
+                                    new OrderItemResponseDTO();
 
-                    itemDTO.setProductId(item.getProduct().getId());
-                    itemDTO.setProductName(item.getProduct().getName());
-                    itemDTO.setQuantity(item.getQuantity());
-                    itemDTO.setPrice(item.getPrice());
-                    itemDTO.setSubTotal(item.getSubTotal());
+                            itemDTO.setProductId(
+                                    item.getProduct().getId());
 
-                    return itemDTO;
-                })
-                .toList();
+                            itemDTO.setProductName(
+                                    item.getProduct().getName());
 
-        response.setOrderItemsList(itemResponse);
+                            itemDTO.setQuantity(item.getQuantity());
+                            itemDTO.setPrice(item.getPrice());
+                            itemDTO.setSubTotal(item.getSubTotal());
 
-        // 8. Return response
+                            return itemDTO;
+                        })
+                        .toList();
+
+        response.setOrderItemsList(responseItems);
+
         return response;
     }
 }

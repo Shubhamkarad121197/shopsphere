@@ -3,6 +3,7 @@ package com.shopsphere.shopsphere.exception;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.orm.ObjectOptimisticLockingFailureException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
 
@@ -28,4 +29,25 @@ public class GlobalExceptionHandler {
 
         return new ResponseEntity<>(error, HttpStatus.BAD_REQUEST);
     }
+
+    @ExceptionHandler(IllegalStateException.class)
+    public ResponseEntity<String> handleIllegalStateException(
+            IllegalStateException exception) {
+
+        return new ResponseEntity<>(
+                exception.getMessage(),
+                HttpStatus.CONFLICT
+        );
+    }
+
+    @ExceptionHandler(ObjectOptimisticLockingFailureException.class)
+    public ResponseEntity<String> handleOptimisticLocking(
+            ObjectOptimisticLockingFailureException exception) {
+
+        return new ResponseEntity<>(
+                "Coupon was modified by another request. Please try again.",
+                HttpStatus.CONFLICT
+        );
+    }
+
 }
